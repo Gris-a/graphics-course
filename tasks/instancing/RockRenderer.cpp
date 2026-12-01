@@ -1,4 +1,5 @@
 #include "RockRenderer.hpp"
+#include "TextureMipmaps.hpp"
 
 #include <etna/Etna.hpp>
 #include <etna/GlobalContext.hpp>
@@ -7,6 +8,7 @@
 #include <imgui.h>
 #include <tiny_gltf.h>
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstring>
 #include <filesystem>
@@ -73,6 +75,7 @@ void RockRenderer::load(
   sampler = etna::Sampler(etna::Sampler::CreateInfo{
     .filter = vk::Filter::eLinear,
     .addressMode = vk::SamplerAddressMode::eRepeat,
+    .mipmapMode = vk::SamplerMipmapMode::eLinear,
     .name = "rock_sampler"});
   const std::array<std::string, 2> names{"boulder_01", "rock_09"};
   for (std::size_t m = 0; m < models.size(); ++m)
@@ -167,9 +170,13 @@ void RockRenderer::load(
         .extent = {static_cast<uint32_t>(image.width), static_cast<uint32_t>(image.height), 1},
         .name = "rock_material",
         .format = t == 0 ? vk::Format::eR8G8B8A8Srgb : vk::Format::eR8G8B8A8Unorm,
-        .imageUsage = vk::ImageUsageFlagBits::eSampled | vk::ImageUsageFlagBits::eTransferDst});
+        .imageUsage = vk::ImageUsageFlagBits::eSampled | vk::ImageUsageFlagBits::eTransferDst |
+          vk::ImageUsageFlagBits::eTransferSrc,
+        .mipLevels = static_cast<std::size_t>(
+          std::bit_width(static_cast<uint32_t>(std::max(image.width, image.height))))});
       transfer_helper.uploadImage(
         command_manager, target.textures[t], 0, 0, std::as_bytes(std::span{image.image}));
+      generate_mipmaps(target.textures[t], command_manager);
     }
   }
 }

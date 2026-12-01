@@ -16,6 +16,7 @@ void main()
     vec3 dpdy = dFdy(worldPosition);
     vec2 duvdx = dFdx(uv);
     vec2 duvdy = dFdy(uv);
+    vec3 mappedNormal = texture(normalMap, uv).xyz * 2.0 - 1.0;
     float determinant = duvdx.x * duvdy.y - duvdx.y * duvdy.x;
     if (abs(determinant) > 1e-8)
     {
@@ -24,7 +25,7 @@ void main()
         vec3 sourceB = (dpdy * duvdx.x - dpdx * duvdy.x) / determinant;
         vec3 b = normalize(cross(n, t));
         b *= dot(b, sourceB) < 0.0 ? -1.0 : 1.0;
-        n = normalize(mat3(t, b, n) * (texture(normalMap, uv).xyz * 2.0 - 1.0));
+        n = normalize(mat3(t, b, n) * mappedNormal);
     }
     vec3 albedo = texture(albedoMap, uv).rgb * tint;
     vec3 arm = texture(armMap, uv).rgb;
@@ -44,5 +45,6 @@ void main()
     vec3 fresnel = vec3(0.04) + vec3(0.96) * pow(1.0 - hv, 5.0);
     vec3 specular = distribution * geometry * fresnel / max(4.0 * nv * nl, 0.001);
     vec3 color = albedo * 0.03 * arm.r + ((1.0 - fresnel) * albedo / PI + specular) * params.light.z * nl;
+    color = color / (1.0 + color);
     outColor = vec4(color, 1.0);
 }

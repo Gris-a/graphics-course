@@ -5,10 +5,10 @@
 struct TerrainLightingSettings
 {
   float textureScale = 1.0f;
-  float bumpStrength = 0.015f;
+  float bumpStrength = 0.1f;
   float lightAzimuth = 35.0f;
-  float lightElevation = 45.0f;
-  float lightIntensity = 3.0f;
+  float lightElevation = 25.0f;
+  float lightIntensity = 10.0f;
 };
 
 class TerrainGui

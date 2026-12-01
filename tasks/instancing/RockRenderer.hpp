@@ -53,7 +53,7 @@ private:
   std::array<Model, 2> models;
   etna::Sampler sampler;
   etna::GraphicsPipeline pipeline;
-  float density = 0.5f;
+  float density = 0.15f;
   float drawDistance = 12.0f;
   float minSize = 0.12f;
   float maxSize = 0.45f;

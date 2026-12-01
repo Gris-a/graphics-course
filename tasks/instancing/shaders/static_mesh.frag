@@ -59,6 +59,22 @@ vec3 fresnelSchlick(float cosine, vec3 f0)
 }
 
 
+vec2 heightGradient(sampler2D heightTexture, vec2 coordinates, vec2 uvDx, vec2 uvDy)
+{
+    float lod = clamp(
+        textureQueryLod(heightTexture, coordinates).x,
+        0.0,
+        float(textureQueryLevels(heightTexture) - 1)
+    );
+    vec2 step = exp2(lod) / vec2(textureSize(heightTexture, 0));
+    float left = textureGrad(heightTexture, coordinates - vec2(step.x, 0.0), uvDx, uvDy).r;
+    float right = textureGrad(heightTexture, coordinates + vec2(step.x, 0.0), uvDx, uvDy).r;
+    float down = textureGrad(heightTexture, coordinates - vec2(0.0, step.y), uvDx, uvDy).r;
+    float up = textureGrad(heightTexture, coordinates + vec2(0.0, step.y), uvDx, uvDy).r;
+    return vec2(right - left, up - down) / (2.0 * step);
+}
+
+
 void main()
 {
     float worldSize = params.terrainParams.x;
@@ -77,7 +93,6 @@ void main()
 
     float dHdx = (right - left) * heightScale / (2.0 * worldStep.x);
     float dHdz = (up - down) * heightScale / (2.0 * worldStep.y);
-    vec3 normal = normalize(vec3(-dHdx, 1.0, -dHdz));
 
     vec2 materialUv = worldPosition.xz * textureScale;
     vec4 weights = vec4(
@@ -104,36 +119,15 @@ void main()
     );
     roughness = clamp(roughness, 0.0, 1.0);
 
-    float materialHeight =
-        texture(sandHeight, materialUv).r * weights.x +
-        texture(grassHeight, materialUv).r * weights.y +
-        texture(rockHeight, materialUv).r * weights.z +
-        texture(snowHeight, materialUv).r * weights.w;
-    float dHeightDx = dFdx(materialHeight);
-    float dHeightDz = dFdy(materialHeight);
-    vec2 dUvDx = dFdx(materialUv);
-    vec2 dUvDz = dFdy(materialUv);
-    float uvDeterminant =
-        dUvDx.x * dUvDz.y - dUvDz.x * dUvDx.y;
-    float detailX = 0.0;
-    float detailZ = 0.0;
-    if (abs(uvDeterminant) > 0.000001)
-    {
-        detailX =
-            (dHeightDx * dUvDz.y - dHeightDz * dUvDx.y) /
-            uvDeterminant * textureScale * bumpStrength;
-        detailZ =
-            (dUvDx.x * dHeightDz - dUvDz.x * dHeightDx) /
-            uvDeterminant * textureScale * bumpStrength;
-    }
-
-    vec3 tangent = normalize(vec3(1.0, dHdx, 0.0));
-    vec3 bitangent = normalize(cross(tangent, normal));
-    normal = normalize(
-        tangent * -detailX +
-        normal -
-        bitangent * detailZ
-    );
+    vec2 uvDx = dFdx(materialUv);
+    vec2 uvDy = dFdy(materialUv);
+    vec2 detail = (
+        heightGradient(sandHeight, materialUv, uvDx, uvDy) * weights.x +
+        heightGradient(grassHeight, materialUv, uvDx, uvDy) * weights.y +
+        heightGradient(rockHeight, materialUv, uvDx, uvDy) * weights.z +
+        heightGradient(snowHeight, materialUv, uvDx, uvDy) * weights.w
+    ) * textureScale * bumpStrength;
+    vec3 normal = normalize(vec3(-dHdx - detail.x, 1.0, -dHdz - detail.y));
 
     vec3 viewDir = normalize(params.cameraPosition.xyz - worldPosition);
     float azimuth = params.lightingParams.x;
@@ -162,6 +156,7 @@ void main()
         (diffuseWeight * albedo / PI + specular) *
         params.lightingParams.z * nDotL;
 
+    color = color / (1.0 + color);
     out_fragColor = vec4(
         color,
         1.0

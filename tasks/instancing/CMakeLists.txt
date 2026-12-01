@@ -6,6 +6,7 @@ add_executable(instancing
   HeightmapGenerator.cpp
   TerrainGui.cpp
   TerrainTextures.cpp
+  TextureMipmaps.cpp
   WorldRenderer.cpp
   RockRenderer.cpp
 )

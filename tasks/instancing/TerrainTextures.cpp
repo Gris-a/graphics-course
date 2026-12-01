@@ -1,10 +1,12 @@
 #include "TerrainTextures.hpp"
+#include "TextureMipmaps.hpp"
 
 #include <etna/GlobalContext.hpp>
 
 #include <tiny_gltf.h>
 
 #include <array>
+#include <bit>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -70,10 +72,13 @@ static void create_texture(
     .extent = vk::Extent3D{TerrainTextures::TEXTURE_SIZE, TerrainTextures::TEXTURE_SIZE, 1},
     .name = name,
     .format = format,
-    .imageUsage = vk::ImageUsageFlagBits::eSampled | vk::ImageUsageFlagBits::eTransferDst,
+    .imageUsage = vk::ImageUsageFlagBits::eSampled | vk::ImageUsageFlagBits::eTransferDst |
+      vk::ImageUsageFlagBits::eTransferSrc,
+    .mipLevels = std::bit_width(TerrainTextures::TEXTURE_SIZE),
   });
 
   transfer_helper.uploadImage(command_manager, texture, 0, 0, std::as_bytes(pixels));
+  generate_mipmaps(texture, command_manager);
 }
 
 
@@ -83,6 +88,7 @@ void TerrainTextures::load(
   materialSampler = etna::Sampler(etna::Sampler::CreateInfo{
     .filter = vk::Filter::eLinear,
     .addressMode = vk::SamplerAddressMode::eRepeat,
+    .mipmapMode = vk::SamplerMipmapMode::eLinear,
     .name = "terrain_material_sampler",
   });
 
